@@ -1,0 +1,16 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Conversation rewind">
+  <!-- Original emblem: a chat bubble with a counterclockwise return arrow cut
+       out of it, drawn transparent for Plugin Manager's own tile. -->
+  <defs>
+    <linearGradient id="dshcrBubbleFill" x1="4.5" y1="8" x2="31.5" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE"/>
+      <stop offset="1" stop-color="#4A65E8"/>
+    </linearGradient>
+    <mask id="dshcrBubbleWithArrow" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <path d="M8.2 8H27.8C29.9 8 31.6 9.7 31.6 11.8V20.6C31.6 22.7 29.9 24.4 27.8 24.4H19.1L13.5 28.6L14.5 24.4H8.2C6.1 24.4 4.4 22.7 4.4 20.6V11.8C4.4 9.7 6.1 8 8.2 8Z" fill="white"/>
+      <path d="M15 15.7L11.9 12.7L15 9.7" fill="none" stroke="black" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11.9 12.7H18.7C22 12.7 24.4 15 24.4 18.1C24.4 20.5 22.8 22.3 20.6 23" fill="none" stroke="black" stroke-width="2.3" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect x="0" y="0" width="36" height="36" fill="url(#dshcrBubbleFill)" mask="url(#dshcrBubbleWithArrow)"/>
+</svg>

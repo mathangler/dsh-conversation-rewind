@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Conversation rewind",
+    "description": "Retract or edit a sent user message from the message action row. The conversation continues in a new successor session while the original is archived, so the selected message and everything after it leave the active model context without destroying the old history. Retract asks for confirmation before rewinding. Edit replaces the original message bubble with an inline editor — no dialog — and regenerates automatically; text-only editing keeps images and file attachments untouched. Actions are available in ordinary main conversations when the session is idle and the composer has no unsent draft; otherwise the action icons dim and show the reason on hover or focus. Tool-call side effects, file changes and external operations are not rolled back. Messages with no editable text can be retracted but not edited. The original remains recoverable from the archive; no agent tool or slash command is added."
+  }
+}
