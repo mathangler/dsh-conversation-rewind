@@ -108,6 +108,7 @@ test('the browser bundle registers the two slots and applies cleanly', () => {
   assert.equal(actions.registration.order, 90)
   const injected = actions.registration.inject()
   assert.equal(typeof injected.inspect, 'function')
+  assert.equal(typeof injected.probeEdit, 'function')
   assert.equal(typeof injected.perform, 'function')
   assert.equal(typeof injected.notify, 'function')
   assert.equal(typeof injected.hooks.edits.subscribe, 'function')
@@ -161,7 +162,8 @@ test('dictionary keys needed by both dialogs and notices exist in English and Ch
     'notice.busy', 'notice.draft', 'notice.inFlight', 'success.retract', 'success.edit',
     'viewOriginal', 'error.sessionChanged', 'error.sessionArchived', 'error.messageUnavailable',
     'inline.hint', 'inline.toolWarning', 'inline.busy', 'inline.draft', 'inline.inFlight',
-    'notice.inspecting', 'editUnavailableNoText',
+    'inline.composerBusy', 'notice.inspecting', 'notice.composerBusy', 'notice.anotherEdit',
+    'editUnavailableNoText',
   ]
   for (const locale of ['en', 'zh']) {
     for (const key of required) {

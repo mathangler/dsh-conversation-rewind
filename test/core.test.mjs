@@ -205,3 +205,31 @@ test('selects the latest request model and falls back when no request exists', (
   assert.equal(pickModelSelection([], { provider: '', model: 'x' }), undefined)
   assert.equal(cleanSelection(null), undefined)
 })
+
+test('uses a newer explicit model selection even when it has not reached a request', () => {
+  reset()
+  const withSelection = [
+    event('request/header', {
+      reason: 'initial',
+      header: { config: { provider: 'first', model: 'one' } },
+    }),
+    event('model/selection', { provider: 'second', model: 'two', reasoningEffort: 'high' }),
+  ]
+  assert.deepEqual(pickModelSelection(withSelection, undefined), {
+    provider: 'second',
+    model: 'two',
+    reasoningEffort: 'high',
+  })
+  reset()
+  const withLaterRequest = [
+    event('model/selection', { provider: 'second', model: 'two' }),
+    event('request/header', {
+      reason: 'change',
+      header: { config: { provider: 'third', model: 'three' } },
+    }),
+  ]
+  assert.deepEqual(pickModelSelection(withLaterRequest, undefined), {
+    provider: 'third',
+    model: 'three',
+  })
+})

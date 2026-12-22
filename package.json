@@ -1,6 +1,6 @@
 {
   "name": "dsh-conversation-rewind",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Retract or edit a sent user message in place in DeepSeek Harness: continue from before it in a successor conversation and archive the original.",
   "icon": "./icon.svg",

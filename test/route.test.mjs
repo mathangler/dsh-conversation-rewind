@@ -136,3 +136,18 @@ test('bounds request bodies', async () => {
   assert.equal(result.status, 413)
   assert.equal(result.json.error.code, 'payload-too-large')
 })
+
+test('does not expose fields from an unknown error-like object', async () => {
+  const handler = handlerWith({
+    async inspect() {
+      throw { code: 'INTERNAL_UPSTREAM', status: 418, message: 'secret upstream path', details: { path: '/private' } }
+    },
+    async retract() { return {} },
+    async edit() { return {} },
+  })
+  const result = await call(handler, request('POST', '/plugin-conversation-rewind/inspect', { sessionId: 's', messageId: 'm' }), response())
+  assert.equal(result.status, 500)
+  assert.equal(result.json.error.code, 'gateway-internal')
+  assert.equal(result.json.error.message.includes('secret'), false)
+  assert.equal(result.json.error.details, undefined)
+})
