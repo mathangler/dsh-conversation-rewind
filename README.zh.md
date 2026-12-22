@@ -32,7 +32,7 @@
 
 需要 DeepSeek Harness `0.3.0-rc.4`（或兼容的 `0.3.0-rc` 版本）、Web profile 和 Node.js 20+。插件没有运行时 npm 依赖，也没有安装脚本。
 
-仓库发布后从 GitHub 安装：
+从 [GitHub](https://github.com/mathangler/dsh-conversation-rewind) 安装：
 
 ```sh
 dsh plugin --profile web add "github:mathangler/dsh-conversation-rewind"

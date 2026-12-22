@@ -32,7 +32,7 @@ The operation uses a new successor session instead of deleting or rewriting the 
 
 Requires DeepSeek Harness `0.3.0-rc.4` (or a compatible `0.3.0-rc` release), the Web profile and Node.js 20+. The plugin has no runtime npm dependencies and no install scripts.
 
-From GitHub (after the repository is published):
+From [GitHub](https://github.com/mathangler/dsh-conversation-rewind):
 
 ```sh
 dsh plugin --profile web add "github:mathangler/dsh-conversation-rewind"
