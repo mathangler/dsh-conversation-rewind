@@ -31,11 +31,20 @@ function appendThirdTurn(events) {
   )
 }
 
-function fixture({ onFork, inbox, failCreate = false, initialChildModel } = {}) {
+function fixture({
+  onFork,
+  inbox,
+  failCreate = false,
+  initialChildModel,
+  header = { id: 's1', cwd: '/tmp/rewind-workspace' },
+  workspaces = [],
+  ancestors = [],
+  environmentDirectories = {},
+} = {}) {
   const events = twoTurnEvents()
   const calls = {
     observes: [], reads: [], forks: [], children: [], archived: [], titles: [],
-    followups: [], modelSelects: [], disposed: [],
+    followups: [], modelSelects: [], disposed: [], workspaceDirectories: [],
   }
   const childAgents = new Map()
   const sourceAgent = {
@@ -47,7 +56,7 @@ function fixture({ onFork, inbox, failCreate = false, initialChildModel } = {}) 
 
   function observation() {
     return {
-      header: { id: 's1', cwd: '/tmp/rewind-workspace' },
+      header: { ...header },
       cursor: events.at(-1)?.seq ?? -1,
       projections: { values: { inbox: inboxSnapshot } },
       data: {
@@ -99,7 +108,7 @@ function fixture({ onFork, inbox, failCreate = false, initialChildModel } = {}) 
         return { title: 'Saved title' }
       },
       async traceSession() {
-        return { ancestors: [] }
+        return { ancestors }
       },
     },
     agents: {
@@ -133,7 +142,16 @@ function fixture({ onFork, inbox, failCreate = false, initialChildModel } = {}) 
     },
     workspaceRegistry: {
       archivedSessionIds: [],
-      list() { return [] },
+      list() { return workspaces },
+      environments: {
+        mainDirectory(environmentId) {
+          calls.workspaceDirectories.push(environmentId)
+          if (!(environmentId in environmentDirectories)) {
+            throw new Error(`unknown environment ${environmentId}`)
+          }
+          return environmentDirectories[environmentId]
+        },
+      },
       async archiveSession(id, options) {
         calls.archived.push({ id, options })
       },
@@ -170,6 +188,7 @@ test('retract validates the plan again after child creation and archives the sou
   assert.equal(calls.forks[0].meta.parentSession, 's1')
   assert.equal(calls.children.length, 1)
   assert.equal(calls.children[0].kind, 'fork')
+  assert.equal('mode' in calls.children[0].options, false)
   assert.deepEqual(calls.archived, [
     { id: 's1', options: { stopActivity: true } },
   ])
@@ -251,4 +270,95 @@ test('blank edited text is rejected as a 400 invalid-text request', async () => 
   )
   assert.equal(calls.forks.length, 0)
   assert.equal(calls.children.length, 0)
+})
+
+test('fork creation uses AgentStartOptions without the legacy create mode', async () => {
+  const { service, calls } = fixture()
+  await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
+  assert.equal(calls.children.length, 1)
+  assert.equal(calls.children[0].kind, 'fork')
+  assert.equal('mode' in calls.children[0].options, false)
+  assert.equal(typeof calls.children[0].options.setup, 'function')
+})
+
+test('editing the first message keeps the source cwd and attaches the blank successor to its workspace', async () => {
+  const attachments = []
+  const workspace = {
+    id: 'w1',
+    title: 'Project',
+    defaultEnvironmentId: 'env-1',
+    sessionIds: ['s1'],
+    async attachSession(sessionId) { attachments.push(sessionId) },
+  }
+  const { service, calls } = fixture({
+    header: { id: 's1', cwd: '/tmp/project/attached-folder' },
+    workspaces: [workspace],
+    environmentDirectories: { 'env-1': '/tmp/project' },
+  })
+
+  const result = await service.edit({
+    sessionId: 's1',
+    messageId: 'm1',
+    planToken: '1:-1:1:2:2:0',
+    text: 'changed first question',
+  })
+
+  assert.equal(result.firstMessage, true)
+  assert.equal(calls.forks.length, 0)
+  assert.equal(calls.children.length, 1)
+  const blank = calls.children[0]
+  assert.equal(blank.kind, 'blank')
+  assert.equal(blank.options.meta.cwd, '/tmp/project/attached-folder')
+  assert.equal(blank.options.meta.origin, 'rewind')
+  assert.equal(blank.options.meta.parentSession, 's1')
+  assert.deepEqual(attachments, [blank.sessionId])
+  assert.deepEqual(calls.workspaceDirectories, [])
+  assert.equal(calls.followups.length, 1)
+  assert.equal(calls.followups[0].childId, blank.sessionId)
+})
+
+test('a blank successor without a source cwd uses the workspace environment main directory', async () => {
+  const attachments = []
+  const workspace = {
+    id: 'w1',
+    defaultEnvironmentId: 'env-1',
+    sessionIds: ['s1'],
+    async attachSession(sessionId) { attachments.push(sessionId) },
+  }
+  const { service, calls } = fixture({
+    header: { id: 's1' },
+    workspaces: [workspace],
+    environmentDirectories: { 'env-1': '/tmp/project' },
+  })
+
+  await service.retract({ sessionId: 's1', messageId: 'm1', planToken: '1:-1:1:2:2:0' })
+
+  const blank = calls.children[0]
+  assert.equal(blank.kind, 'blank')
+  assert.equal(blank.options.meta.cwd, '/tmp/project')
+  assert.deepEqual(calls.workspaceDirectories, ['env-1'])
+  assert.deepEqual(attachments, [blank.sessionId])
+})
+
+test('a non-member source inherits an ancestor workspace through its environment main directory', async () => {
+  const attachments = []
+  const workspace = {
+    id: 'w1',
+    defaultEnvironmentId: 'env-1',
+    sessionIds: ['ancestor-1'],
+    async attachSession(sessionId) { attachments.push(sessionId) },
+  }
+  const { service, calls } = fixture({
+    header: { id: 's1', cwd: '/tmp/project', parentSession: 'ancestor-1' },
+    workspaces: [workspace],
+    ancestors: [{ header: { id: 'ancestor-1' } }],
+    environmentDirectories: { 'env-1': '/tmp/project' },
+  })
+
+  const result = await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
+
+  assert.equal(result.sourceArchived, true)
+  assert.equal(calls.children[0].kind, 'fork')
+  assert.deepEqual(attachments, [calls.forks[0].childId])
+  assert.deepEqual(calls.workspaceDirectories, ['env-1'])
 })

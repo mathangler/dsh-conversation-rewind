@@ -31,7 +31,7 @@ The operation uses a new successor session instead of deleting or rewriting the 
 
 ## Install
 
-Requires DeepSeek Harness `0.3.0-rc.4` (or a compatible `0.3.0-rc` release), the Web profile and Node.js 20+. The plugin has no runtime npm dependencies and no install scripts.
+Developed and verified with DeepSeek Harness `0.4.0-alpha.1` on the Web profile, with Node.js 20+. The plugin intentionally declares no DSH version range (`engines.dsh` or a peer dependency), so a future DSH version bump alone will not stop it from loading. It still relies on DSH's public Host and browser extension APIs; if an upgrade changes or removes them, loading or operations may fail, and you will need to check compatibility and update the plugin. The plugin has no runtime npm dependencies and no install scripts.
 
 From [GitHub](https://github.com/mathangler/dsh-conversation-rewind):
 

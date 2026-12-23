@@ -10,11 +10,14 @@ function json(file) {
   return JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
 }
 
-test('manifest declares a DSH bundle, Web client and current runtime compatibility', () => {
+test('manifest declares a DSH bundle, Web client and no DSH version limit', () => {
   const manifest = json('package.json')
   assert.equal(manifest.name, 'dsh-conversation-rewind')
+  assert.equal(manifest.version, '0.1.2')
   assert.equal(manifest.type, 'module')
-  assert.equal(manifest.engines.dsh, '^0.3.0-rc.4')
+  assert.deepEqual(manifest.engines, { node: '>=20' })
+  assert.equal('dsh' in manifest.engines, false)
+  assert.equal(manifest.peerDependencies, undefined)
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.equal(manifest.exports['.'], './lib/index.js')
