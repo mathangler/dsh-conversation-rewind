@@ -8,6 +8,7 @@ import {
   countAttachments,
   extractEditableText,
   hasOpenTurn,
+  latestTitleOf,
   locateTarget,
   planTokenOf,
   pickModelSelection,
@@ -102,6 +103,29 @@ test('the plan token ignores a trailing standalone event such as a title update'
   const after = analyzeTarget([...events, titleUpdate], 'u2').info.planToken
   assert.equal(after, before)
   assert.notEqual(analyzeTarget([...events, titleUpdate], 'u2').info.sourceSeq, events.at(-1).seq)
+})
+
+test('reads the latest logged title with its source', () => {
+  const fallback = event('session/title', {
+    title: 'Initial title',
+    messageSeqs: [1],
+    source: { kind: 'fallback' },
+  })
+  const manual = event('session/title', {
+    title: 'Pinned title',
+    messageSeqs: [],
+    source: { kind: 'user' },
+  })
+  assert.deepEqual(latestTitleOf([fallback, manual]), { title: 'Pinned title', sourceKind: 'user' })
+
+  const generated = event('session/title', {
+    title: 'Generated title',
+    messageSeqs: [1],
+    source: { kind: 'provider', provider: 'session-title-all-prompts-llm' },
+  })
+  assert.deepEqual(latestTitleOf([fallback, generated]), { title: 'Generated title', sourceKind: 'provider' })
+  assert.equal(latestTitleOf([]), undefined)
+  assert.equal(latestTitleOf([event('turn/start', { turn: 1 })]), undefined)
 })
 
 test('the first user message has no completed prefix and uses the blank-child path', () => {

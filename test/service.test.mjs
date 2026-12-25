@@ -44,7 +44,7 @@ function fixture({
   const events = twoTurnEvents()
   const calls = {
     observes: [], reads: [], forks: [], children: [], archived: [], titles: [],
-    followups: [], modelSelects: [], disposed: [], workspaceDirectories: [],
+    followups: [], modelSelects: [], disposed: [], workspaceDirectories: [], renames: [],
   }
   const childAgents = new Map()
   const sourceAgent = {
@@ -98,6 +98,12 @@ function fixture({
 
   const ctx = {
     logger: { warn() {}, error() {} },
+    sessionController: {
+      async rename(request) {
+        calls.renames.push(request)
+        return { title: request.title, seq: 0 }
+      },
+    },
     sessionQuery: {
       async observeSession(sessionId, options) {
         calls.observes.push({ sessionId, options })
@@ -156,7 +162,9 @@ function fixture({
         calls.archived.push({ id, options })
       },
     },
-    get() { return undefined },
+    get(key) {
+      return key === 'sessionController' ? ctx.sessionController : undefined
+    },
   }
 
   return { service: new ConversationRewindService(ctx), calls, events, childAgents }
@@ -174,6 +182,64 @@ test('inspect reads the fixed observation cut and its projection snapshot', asyn
   assert.deepEqual(calls.reads, [[0, 8]])
 })
 
+test('automatic titles stay automatic instead of being copied through rename', async () => {
+  for (const source of [
+    { kind: 'fallback' },
+    { kind: 'provider', provider: 'session-title-all-prompts-llm' },
+  ]) {
+    const { service, calls, events } = fixture()
+    events.push({
+      seq: 8,
+      type: 'session/title',
+      data: { title: 'Generated title', messageSeqs: [1], source },
+    })
+
+    const result = await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
+
+    assert.equal(result.sourceArchived, true)
+    assert.equal(calls.forks.length, 1)
+    assert.deepEqual(calls.renames, [])
+  }
+})
+
+test('a manual source title remains user-owned on the successor', async () => {
+  const { service, calls, events } = fixture()
+  events.push({
+    seq: 8,
+    type: 'session/title',
+    data: { title: 'Pinned by the user', messageSeqs: [], source: { kind: 'user' } },
+  })
+
+  await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
+
+  assert.equal(calls.forks.length, 1)
+  assert.deepEqual(calls.renames, [{
+    sessionId: calls.forks[0].childId,
+    title: 'Pinned by the user',
+  }])
+})
+
+test('a blank successor from editing the first message does not copy an automatic title', async () => {
+  const { service, calls, events } = fixture()
+  events.push({
+    seq: 8,
+    type: 'session/title',
+    data: { title: 'Generated title', messageSeqs: [1], source: { kind: 'fallback' } },
+  })
+
+  const result = await service.edit({
+    sessionId: 's1',
+    messageId: 'm1',
+    planToken: '1:-1:1:2:2:0',
+    text: 'changed first question',
+  })
+
+  assert.equal(result.firstMessage, true)
+  assert.equal(calls.followups.length, 1)
+  assert.equal(calls.renames.length, 0)
+  assert.equal(calls.children[0].kind, 'blank')
+})
+
 test('retract validates the plan again after child creation and archives the source last', async () => {
   const { service, calls } = fixture()
   const result = await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
@@ -181,6 +247,7 @@ test('retract validates the plan again after child creation and archives the sou
   assert.equal(result.sourceArchived, true)
   assert.equal(result.removedTurns, 1)
   assert.equal(result.removedMessages, 1)
+  assert.equal(calls.renames.length, 0)
   assert.match(result.newSessionId, /^session-/)
   assert.equal(calls.forks.length, 1)
   assert.equal(calls.forks[0].at, 3)
