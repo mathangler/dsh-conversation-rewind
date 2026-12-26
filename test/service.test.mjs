@@ -240,6 +240,31 @@ test('a blank successor from editing the first message does not copy an automati
   assert.equal(calls.children[0].kind, 'blank')
 })
 
+test('blank successors created by a first-message edit or retract do not copy a manual title', async () => {
+  for (const kind of ['edit', 'retract']) {
+    const { service, calls, events } = fixture()
+    events.push({
+      seq: 8,
+      type: 'session/title',
+      data: { title: 'Pinned by the user', messageSeqs: [], source: { kind: 'user' } },
+    })
+    const request = kind === 'edit'
+      ? {
+        sessionId: 's1',
+        messageId: 'm1',
+        planToken: '1:-1:1:2:2:0',
+        text: 'changed first question',
+      }
+      : { sessionId: 's1', messageId: 'm1', planToken: '1:-1:1:2:2:0' }
+
+    const result = await service[kind](request)
+
+    assert.equal(result.firstMessage, true)
+    assert.equal(calls.children[0].kind, 'blank')
+    assert.equal(calls.renames.length, 0)
+  }
+})
+
 test('retract validates the plan again after child creation and archives the source last', async () => {
   const { service, calls } = fixture()
   const result = await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
@@ -407,7 +432,7 @@ test('a blank successor without a source cwd uses the workspace environment main
   assert.deepEqual(attachments, [blank.sessionId])
 })
 
-test('a non-member source inherits an ancestor workspace through its environment main directory', async () => {
+test('a non-member source inherits an ancestor workspace without matching cwd', async () => {
   const attachments = []
   const workspace = {
     id: 'w1',
@@ -416,7 +441,7 @@ test('a non-member source inherits an ancestor workspace through its environment
     async attachSession(sessionId) { attachments.push(sessionId) },
   }
   const { service, calls } = fixture({
-    header: { id: 's1', cwd: '/tmp/project', parentSession: 'ancestor-1' },
+    header: { id: 's1', cwd: '/tmp/project/attached-folder', parentSession: 'ancestor-1' },
     workspaces: [workspace],
     ancestors: [{ header: { id: 'ancestor-1' } }],
     environmentDirectories: { 'env-1': '/tmp/project' },
@@ -427,5 +452,5 @@ test('a non-member source inherits an ancestor workspace through its environment
   assert.equal(result.sourceArchived, true)
   assert.equal(calls.children[0].kind, 'fork')
   assert.deepEqual(attachments, [calls.forks[0].childId])
-  assert.deepEqual(calls.workspaceDirectories, ['env-1'])
+  assert.deepEqual(calls.workspaceDirectories, [])
 })

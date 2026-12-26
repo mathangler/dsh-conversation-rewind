@@ -13,7 +13,7 @@ function json(file) {
 test('manifest declares a DSH bundle, Web client and no DSH version limit', () => {
   const manifest = json('package.json')
   assert.equal(manifest.name, 'dsh-conversation-rewind')
-  assert.equal(manifest.version, '0.1.3')
+  assert.equal(manifest.version, '0.1.4')
   assert.equal(manifest.type, 'module')
   assert.deepEqual(manifest.engines, { node: '>=20' })
   assert.equal('dsh' in manifest.engines, false)

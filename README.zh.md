@@ -31,7 +31,7 @@
 
 ## 安装
 
-基于 DeepSeek Harness `0.4.0-alpha.1` 的 Web profile 开发并验证，要求 Node.js 20+。插件有意不声明 DSH 版本范围（`engines.dsh` 或 peer 依赖），因此未来 DSH 单纯升级版本号不会阻止插件加载。但插件仍依赖 DSH 公开的 Host 与浏览器扩展接口；如果升级改变或移除了这些接口，加载或操作可能失败，届时需要你检查兼容性并更新插件。插件没有运行时 npm 依赖，也没有安装脚本。
+基于 DeepSeek Harness `0.4.0-alpha.2` 的 Web profile 开发并验证，要求 Node.js 20+。插件有意不声明 DSH 版本范围（`engines.dsh` 或 peer 依赖），因此未来 DSH 单纯升级版本号不会阻止插件加载。但插件仍依赖 DSH 公开的 Host 与浏览器扩展接口；如果升级改变或移除了这些接口，加载或操作可能失败，届时需要你检查兼容性并更新插件。插件没有运行时 npm 依赖，也没有安装脚本。
 
 从 [GitHub](https://github.com/mathangler/dsh-conversation-rewind) 安装：
 
