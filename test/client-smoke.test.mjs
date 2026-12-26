@@ -45,6 +45,18 @@ function loadClient() {
   return definition
 }
 
+test('the inline editor tracks the Chat message-column bubble width token', () => {
+  const source = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  const rule = source.match(/\.dshcr-actionsEditing\s*\{([^}]*)\}/)?.[1]
+  assert.ok(rule, 'inline editor rule exists')
+  assert.match(
+    rule,
+    /width:\s*min\(var\(--dsh-chat-bubble-max-width,\s*calc\(748px \* 0\.702\)\),\s*82%\);/,
+  )
+  assert.doesNotMatch(source, /var\(--dsh-chat-content-width/)
+  assert.doesNotMatch(source, /var\(--dsh-composer-card-max-width/)
+})
+
 test('the browser bundle registers the two slots and applies cleanly', () => {
   const definition = loadClient()
   assert.equal(definition.id, 'dsh-conversation-rewind')
