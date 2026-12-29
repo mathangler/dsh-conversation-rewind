@@ -57,6 +57,15 @@ test('the inline editor tracks the Chat message-column bubble width token', () =
   assert.doesNotMatch(source, /var\(--dsh-composer-card-max-width/)
 })
 
+test('message actions include the reconciled Session inbox in their busy state', () => {
+  const source = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.match(source, /useSessions, useSessionStatus, useSession, useInput/)
+  assert.match(source, /useSession\(snapshot => snapshot\?\.inbox\?\.hasUnsettled === true\)/)
+  assert.match(source, /const composer = unsettled \? 'busy' : inputState/)
+  assert.match(source, /snapshot\?\.phase !== undefined && snapshot\.phase !== 'plain'/)
+  assert.match(source, /snapshot\?\.draft/)
+})
+
 test('the browser bundle registers the two slots and applies cleanly', () => {
   const definition = loadClient()
   assert.equal(definition.id, 'dsh-conversation-rewind')

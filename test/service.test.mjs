@@ -34,6 +34,7 @@ function appendThirdTurn(events) {
 function fixture({
   onFork,
   inbox,
+  admitting,
   failCreate = false,
   initialChildModel,
   header = { id: 's1', cwd: '/tmp/rewind-workspace' },
@@ -53,12 +54,13 @@ function fixture({
     model: { current: () => undefined },
   }
   const inboxSnapshot = inbox ?? { 'next-turn': [], 'next-step': [] }
+  const admittingSnapshot = admitting ?? { admitting: [], settled: [] }
 
   function observation() {
     return {
       header: { ...header },
       cursor: events.at(-1)?.seq ?? -1,
-      projections: { values: { inbox: inboxSnapshot } },
+      projections: { values: { inbox: inboxSnapshot, admitting: admittingSnapshot } },
       data: {
         async readEvents(from, to) {
           calls.reads.push([from, to])
@@ -315,6 +317,29 @@ test('a persistent inbox message blocks inspect even when the live agent queues 
     error => error.code === 'session-busy' && error.status === 409,
   )
   assert.equal(calls.reads.length, 0)
+})
+
+test('a step-admitting message blocks inspect before its durable user message exists', async () => {
+  const { service, calls } = fixture({
+    admitting: {
+      admitting: [{ id: 'admitting-message', role: 'user', content: [] }],
+      settled: [],
+    },
+  })
+  await assert.rejects(
+    service.inspect({ sessionId: 's1', messageId: 'm2' }),
+    error => error.code === 'session-busy' && error.status === 409,
+  )
+  assert.equal(calls.reads.length, 0)
+
+  const settledOnly = fixture({
+    admitting: {
+      admitting: [],
+      settled: [{ id: 'committed-message', outcome: 'committed', seq: 8 }],
+    },
+  })
+  const info = await settledOnly.service.inspect({ sessionId: 's1', messageId: 'm2' })
+  assert.equal(info.text, 'second question')
 })
 
 test('edit revalidates the source before followup can start child side effects', async () => {
