@@ -36,6 +36,8 @@ function fixture({
   inbox,
   admitting,
   failCreate = false,
+  canDeleteSessions = false,
+  failDelete = false,
   initialChildModel,
   header = { id: 's1', cwd: '/tmp/rewind-workspace' },
   workspaces = [],
@@ -45,7 +47,7 @@ function fixture({
   const events = twoTurnEvents()
   const calls = {
     observes: [], reads: [], forks: [], children: [], archived: [], titles: [],
-    followups: [], modelSelects: [], disposed: [], workspaceDirectories: [], renames: [],
+    followups: [], modelSelects: [], disposed: [], deleted: [], workspaceDirectories: [], renames: [],
   }
   const childAgents = new Map()
   const sourceAgent = {
@@ -83,6 +85,7 @@ function fixture({
   function createChildAgent(childId) {
     let currentModel = initialChildModel
     const agent = {
+      id: childId,
       status: 'idle',
       inbox: { nextTurn: [], nextStep: [] },
       model: {
@@ -150,6 +153,7 @@ function fixture({
     },
     workspaceRegistry: {
       archivedSessionIds: [],
+      canDeleteSessions,
       list() { return workspaces },
       environments: {
         mainDirectory(environmentId) {
@@ -162,6 +166,10 @@ function fixture({
       },
       async archiveSession(id, options) {
         calls.archived.push({ id, options })
+      },
+      async deleteSession(id) {
+        calls.deleted.push(id)
+        if (failDelete) throw new Error('child deletion failed')
       },
     },
     get(key) {
@@ -478,4 +486,62 @@ test('a non-member source inherits an ancestor workspace without matching cwd', 
   assert.equal(calls.children[0].kind, 'fork')
   assert.deepEqual(attachments, [calls.forks[0].childId])
   assert.deepEqual(calls.workspaceDirectories, [])
+})
+
+test('a successful successor Agent is retained until its Session stops', async () => {
+  const { service, calls, childAgents } = fixture()
+  const result = await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
+  const childId = result.newSessionId
+
+  assert.equal(childAgents.has(childId), true)
+  assert.deepEqual(calls.disposed, [])
+
+  await service.releaseOwnedChildAgents([childId, 's1'])
+  assert.deepEqual(calls.disposed, [childId])
+  assert.equal(childAgents.has(childId), false)
+
+  await service.releaseOwnedChildAgents([childId])
+  assert.deepEqual(calls.disposed, [childId])
+})
+
+test('a child Agent disposed by another owner is not released twice', async () => {
+  const { service, calls, childAgents } = fixture()
+  const result = await service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' })
+  const childId = result.newSessionId
+
+  service.forgetOwnedChildAgent(childAgents.get(childId))
+  await service.releaseOwnedChildAgents([childId])
+
+  assert.deepEqual(calls.disposed, [])
+})
+
+test('a failed child is permanently deleted when session deletion is supported', async () => {
+  const { service, calls } = fixture({ failCreate: true, canDeleteSessions: true })
+
+  await assert.rejects(
+    service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' }),
+    error => error.code === 'retract-failed',
+  )
+
+  assert.deepEqual(calls.deleted, [calls.forks[0].childId])
+  assert.deepEqual(calls.archived, [])
+})
+
+test('a failed child falls back to archiving when permanent deletion fails', async () => {
+  const { service, calls } = fixture({
+    failCreate: true,
+    canDeleteSessions: true,
+    failDelete: true,
+  })
+
+  await assert.rejects(
+    service.retract({ sessionId: 's1', messageId: 'm2', planToken: '0:3:5:1:1:0' }),
+    error => error.code === 'retract-failed',
+  )
+
+  assert.deepEqual(calls.deleted, [calls.forks[0].childId])
+  assert.deepEqual(calls.archived, [{
+    id: calls.forks[0].childId,
+    options: { stopActivity: true },
+  }])
 })

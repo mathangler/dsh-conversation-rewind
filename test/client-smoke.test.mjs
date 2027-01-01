@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 
-function loadClient() {
+function loadClient(options = {}) {
   let definition
   const react = {
     Fragment: Symbol('Fragment'),
@@ -31,7 +31,7 @@ function loadClient() {
       removeEventListener() {},
       activeElement: null,
     },
-    fetch: async () => ({ status: 200, json: async () => ({ ok: true, value: {} }) }),
+    fetch: options.fetch ?? (async () => ({ status: 200, json: async () => ({ ok: true, value: {} }) })),
     setTimeout,
     clearTimeout,
     console,
@@ -64,6 +64,110 @@ test('message actions include the reconciled Session inbox in their busy state',
   assert.match(source, /const composer = unsettled \? 'busy' : inputState/)
   assert.match(source, /snapshot\?\.phase !== undefined && snapshot\.phase !== 'plain'/)
   assert.match(source, /snapshot\?\.draft/)
+})
+
+test('a successor opens over an automatic blank but not over a deliberate switch', async () => {
+  const successorId = 'session-successor'
+  function createRuntime(afterFetch) {
+    let actions
+    const opened = []
+    const disposers = []
+    const snapshot = {
+      byId: {
+        source: { id: 'source', blank: false, retainedBy: { mainView: 1 } },
+      },
+    }
+    const definition = loadClient({
+      fetch: async (...args) => {
+        if (String(args[0]).endsWith('/plugin-conversation-rewind/retract')) {
+          afterFetch(snapshot, successorId)
+        }
+        return {
+          status: 200,
+          json: async () => ({ ok: true, value: { newSessionId: successorId, sourceArchived: true } }),
+        }
+      },
+    })
+    const plugin = definition.factory(name => {
+      if (name === 'react') {
+        return {
+          Fragment: Symbol('Fragment'),
+          createElement() { return null },
+          useState() { return [null, () => {}] },
+          useEffect() {},
+          useLayoutEffect() {},
+          useRef() { return { current: null } },
+          useCallback(fn) { return fn },
+        }
+      }
+      throw new Error(`unexpected client require: ${name}`)
+    })
+    const ctx = {
+      effect(fn) {
+        const disposer = fn()
+        if (typeof disposer === 'function') disposers.push(disposer)
+      },
+      locale: { register() { return () => {} } },
+      slots: {
+        inject(_name, callback) { return callback() },
+        register(registration) {
+          if (registration.name === 'conversation.chat.user-actions') {
+            actions = registration.inject()
+          }
+          return () => {}
+        },
+      },
+      sessions: {
+        list: {
+          getSnapshot() { return snapshot },
+          subscribe() { return () => {} },
+        },
+      },
+      uiWorkspace: {
+        openSession(sessionId) { opened.push(sessionId) },
+        async archiveSession() {},
+      },
+      logger: {},
+    }
+    plugin.apply(ctx)
+    return {
+      run: () => actions.perform('retract', 'source', 'message', { planToken: 'plan' }),
+      opened,
+      cleanup() {
+        for (const dispose of disposers.reverse()) dispose()
+      },
+    }
+  }
+
+  const autoBlank = createRuntime((snapshot, successorId) => {
+    snapshot.byId = {
+      source: { id: 'source', blank: false, retainedBy: {} },
+      blank: { id: 'blank', blank: true, retainedBy: { mainView: 1 } },
+      [successorId]: { id: successorId, blank: false, retainedBy: {} },
+    }
+  })
+  try {
+    const outcome = await autoBlank.run()
+    assert.equal(outcome.ok, true)
+    assert.deepEqual(autoBlank.opened, [successorId])
+  } finally {
+    autoBlank.cleanup()
+  }
+
+  const switched = createRuntime((snapshot, successorId) => {
+    snapshot.byId = {
+      source: { id: 'source', blank: false, retainedBy: {} },
+      other: { id: 'other', blank: false, retainedBy: { mainView: 1 } },
+      [successorId]: { id: successorId, blank: false, retainedBy: {} },
+    }
+  })
+  try {
+    const outcome = await switched.run()
+    assert.equal(outcome.ok, true)
+    assert.deepEqual(switched.opened, [])
+  } finally {
+    switched.cleanup()
+  }
 })
 
 test('the browser bundle registers the two slots and applies cleanly', () => {
